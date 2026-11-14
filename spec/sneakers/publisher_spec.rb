@@ -163,6 +163,33 @@ describe Sneakers::Publisher do
       end
     end
 
+    describe 'reconnecting' do
+      def online_session
+        session = Object.new
+        channel = Object.new
+        exchange = Object.new
+        stub(session).connected? { true }
+        stub(session).create_channel { channel }
+        stub(channel).exchange { exchange }
+        stub(exchange).publish
+        session
+      end
+
+      it 'tries a connection function again after it raised' do
+        session = online_session
+        failing = true
+        p = Sneakers::Publisher.new(connection: ->() {
+          raise Bunny::TCPConnectionFailedForAllHosts if failing
+          session
+        })
+        _ { p.publish('test msg', to_queue: 'downloads') }.must_raise Bunny::TCPConnectionFailedForAllHosts
+
+        failing = false
+        p.publish('test msg', to_queue: 'downloads')
+        _(p.instance_variable_get(:@bunny)).must_equal session
+      end
+    end
+
     it 'should publish using the content type serializer' do
       Sneakers::ContentType.register(
         content_type: 'application/json',
