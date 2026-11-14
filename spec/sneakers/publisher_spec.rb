@@ -169,6 +169,7 @@ describe Sneakers::Publisher do
         channel = Object.new
         exchange = Object.new
         stub(session).connected? { true }
+        stub(session).recovering_from_network_failure? { false }
         stub(session).create_channel { channel }
         stub(channel).exchange { exchange }
         stub(exchange).publish
@@ -187,6 +188,30 @@ describe Sneakers::Publisher do
         failing = false
         p.publish('test msg', to_queue: 'downloads')
         _(p.instance_variable_get(:@bunny)).must_equal session
+      end
+
+      it 'waits for Bunny to recover a session from a connection function' do
+        session = online_session
+        connection = Object.new
+        mock(connection).call { session }
+        p = Sneakers::Publisher.new(connection: connection)
+        p.publish('test msg', to_queue: 'downloads')
+
+        stub(session).connected? { false }
+        stub(session).recovering_from_network_failure? { true }
+        p.publish('test msg', to_queue: 'downloads')
+      end
+
+      it 'waits for Bunny to recover a session it created' do
+        session = online_session
+        stub(session).start
+        p = Sneakers::Publisher.new
+        mock(p).create_bunny_connection { session }
+        p.publish('test msg', to_queue: 'downloads')
+
+        stub(session).connected? { false }
+        stub(session).recovering_from_network_failure? { true }
+        p.publish('test msg', to_queue: 'downloads')
       end
     end
 

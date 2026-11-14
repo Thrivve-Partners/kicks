@@ -20,7 +20,7 @@ module Sneakers
 
     def ensure_connection!
       @mutex.synchronize do
-        connect! unless connected?
+        connect! unless connected? || recovering?
       end
     end
 
@@ -41,6 +41,12 @@ module Sneakers
 
     def connected?
       @bunny && @bunny.connected? && channel
+    end
+
+    # Bunny reopens the session and its channel itself. A second session opened
+    # in the meantime would leave two connections once it has.
+    def recovering?
+      @bunny && @bunny.recovering_from_network_failure?
     end
 
     def create_bunny_connection
