@@ -45,7 +45,7 @@ module Sneakers
     end
 
     def do_work(delivery_info, metadata, msg, handler)
-      worker_trace "Working off: #{msg.inspect}"
+      worker_trace { "Working off: #{msg.inspect}" }
 
       @pool.post do
         process_work(delivery_info, metadata, msg, handler)
@@ -104,18 +104,18 @@ module Sneakers
     end
 
     def stop
-      worker_trace "Stopping worker: unsubscribing."
+      worker_trace { "Stopping worker: unsubscribing." }
       @queue.unsubscribe
-      worker_trace "Stopping worker: shutting down thread pool."
+      worker_trace { "Stopping worker: shutting down thread pool." }
       @pool.shutdown
       @pool.wait_for_termination
-      worker_trace "Stopping worker: I'm gone."
+      worker_trace { "Stopping worker: I'm gone." }
     end
 
     def run
-      worker_trace "New worker: subscribing."
+      worker_trace { "New worker: subscribing." }
       @queue.subscribe(self)
-      worker_trace "New worker: I'm alive."
+      worker_trace { "New worker: I'm alive." }
     end
 
     # Construct a log message with some standard prefix for this worker
@@ -123,8 +123,8 @@ module Sneakers
       "[#{@id}][#{Thread.current}][#{@queue.name}][#{@queue.opts}] #{msg}"
     end
 
-    def worker_trace(msg)
-      logger.debug(log_msg(msg))
+    def worker_trace
+      logger.debug { log_msg(yield) }
     end
 
     Classes = []

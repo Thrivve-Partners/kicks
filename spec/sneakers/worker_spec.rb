@@ -628,12 +628,23 @@ describe Sneakers::Worker do
   describe 'Logging' do
     it 'should be able to use the logging facilities' do
       log = Logger.new('/dev/null')
-      mock(log).debug(anything).once
+      mock(log).debug.once
       mock(log).info("hello").once
       Sneakers::Worker.configure_logger(log)
 
       w = LoggingWorker.new(@queue, TestPool.new)
       w.do_work(nil,nil,'msg',nil)
+    end
+
+    it 'does not build a trace message the logger would discard' do
+      log = Logger.new('/dev/null')
+      log.level = Logger::INFO
+      Sneakers::Worker.configure_logger(log)
+      msg = 'msg'
+      dont_allow(msg).inspect
+
+      w = LoggingWorker.new(@queue, TestPool.new)
+      w.do_work(nil, nil, msg, nil)
     end
 
     it 'has a helper to constuct log prefix values' do
