@@ -150,7 +150,7 @@ module Sneakers
             error: reason.to_s,
             num_attempts: num_attempts,
             failed_at: Time.now.iso8601,
-            properties: props.to_hash
+            properties: as_utf8(props.to_hash)
           }.tap do |hash|
             if reason.is_a?(Exception)
               hash[:error_class] = reason.class.to_s
@@ -181,6 +181,19 @@ module Sneakers
         end
       end
       private :handle_retry
+
+      # Bunny tags every string in a message's headers as binary, and JSON refuses a
+      # binary string holding non-ASCII bytes.
+      def as_utf8(value)
+        case value
+        when Hash then value.to_h { |key, item| [as_utf8(key), as_utf8(item)] }
+        when Array then value.map { |item| as_utf8(item) }
+        when String
+          value.encoding == Encoding::BINARY ? value.dup.force_encoding(Encoding::UTF_8).scrub : value
+        else value
+        end
+      end
+      private :as_utf8
 
       # Uses the x-death header to determine the number of failures this job has
       # seen in the past. This does not count the current failure. So for

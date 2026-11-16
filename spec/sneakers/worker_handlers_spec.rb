@@ -244,6 +244,28 @@ describe 'Handlers' do
             _(Time.parse(data['failed_at'])).wont_be_nil
           end
 
+          it 'sends a binary header holding UTF-8 bytes to the error queue as text' do
+            mock(@header).routing_key { '#' }
+            mock(channel).acknowledge(37, false)
+            props = { :headers => @props_with_x_death[:headers].merge('topic' => "caf\xC3\xA9".b) }
+
+            @error_exchange.extend MockPublish
+            worker.do_work(@header, props, :reject, @handler)
+            data = JSON.parse(@error_exchange.opts[:headers][:retry_info])
+            _(data['properties']['headers']['topic']).must_equal('café')
+          end
+
+          it 'replaces bytes that are not UTF-8 in a binary header' do
+            mock(@header).routing_key { '#' }
+            mock(channel).acknowledge(37, false)
+            props = { :headers => @props_with_x_death[:headers].merge("k\xFF".b => [ "v\xFF".b ]) }
+
+            @error_exchange.extend MockPublish
+            worker.do_work(@header, props, :reject, @handler)
+            data = JSON.parse(@error_exchange.opts[:headers][:retry_info])
+            _(data['properties']['headers']["k\uFFFD"]).must_equal([ "v\uFFFD" ])
+          end
+
           it 'counts the number of attempts using the count key' do
             mock(@header).routing_key { '#' }
             mock(channel).acknowledge(37, false)
