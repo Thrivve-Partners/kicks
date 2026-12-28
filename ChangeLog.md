@@ -7,6 +7,13 @@
 Workers using it could not start in applications that don't load Active Support:
 `NoMethodError: undefined method 'blank?'`.
 
+### Non-ASCII Bytes No Longer Break the `maxretry` Handler
+
+A message with non-ASCII bytes in a header or in its error message
+could not be moved to the error queue: `JSON::GeneratorError`.
+
+Contributed by @iainbeeston.
+
 
 ## Changes Between 3.3.0 and 3.4.0 (Jul 31, 2026)
 

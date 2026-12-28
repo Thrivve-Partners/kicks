@@ -15,4 +15,16 @@ class Sneakers::Utils
 
     [workers, missing_workers]
   end
+
+  # JSON cannot be generated from the binary strings Bunny returns, so they are read as UTF-8.
+  def self.scrub_strings(value)
+    case value
+    when Hash then value.to_h { |k, v| [scrub_strings(k), scrub_strings(v)] }
+    when Array then value.map { |v| scrub_strings(v) }
+    when String
+      value = String.new(value, encoding: Encoding::UTF_8) if value.encoding == Encoding::BINARY
+      value.scrub { |bytes| bytes.bytes.map { |b| format('\x%02X', b) }.join.encode(value.encoding) }
+    else value
+    end
+  end
 end
