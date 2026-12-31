@@ -47,7 +47,10 @@ module Sneakers
       Bunny.new(@opts[:amqp], :vhost => @opts[:vhost],
                               :heartbeat => @opts[:heartbeat],
                               :properties => @opts.fetch(:properties, {}),
-                              :logger => Sneakers::logger)
+                              :logger => Sneakers::logger).tap do |connection|
+        # Bunny reconnects the old connection too. Close it so we don't keep two open.
+        connection.after_recovery_completed { connection.close unless connection == @bunny }
+      end
     end
   end
 end

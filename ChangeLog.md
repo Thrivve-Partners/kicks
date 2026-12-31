@@ -14,6 +14,14 @@ After a callable passed as `:connection` raised, every subsequent
 
 Contributed by @iainbeeston.
 
+### Publisher No Longer Leaks a Connection After Reconnecting
+
+After a lost connection, the publisher opened a new one while Bunny
+also recovered the old one, leaving two connections open.
+The recovered connection is now closed.
+
+Contributed by @iainbeeston.
+
 
 ## Changes Between 3.3.0 and 3.4.0 (Jul 31, 2026)
 
