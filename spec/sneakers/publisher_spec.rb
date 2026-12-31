@@ -96,6 +96,51 @@ describe Sneakers::Publisher do
       p.publish('test msg', to_queue: 'downloads')
     end
 
+    describe 'a connection that was lost' do
+      before do
+        Sneakers.configure(log: Logger.new('/dev/null'))
+        @lost = Object.new
+        stub(@lost).connected? { false }
+        stub(@lost).automatically_recover? { true }
+        stub(@lost).closed? { false }
+        @exchange = Object.new
+        @publisher = Sneakers::Publisher.new
+        @publisher.instance_variable_set(:@bunny, @lost)
+        @publisher.instance_variable_set(:@exchange, @exchange)
+      end
+
+      it 'is not replaced while Bunny recovers it' do
+        mock(@publisher).connect!.times(0)
+        mock(@exchange).publish('test msg', { routing_key: 'downloads' })
+        @publisher.publish('test msg', to_queue: 'downloads')
+      end
+
+      it 'is replaced if it was closed' do
+        stub(@lost).closed? { true }
+        mock(@publisher).connect!
+        mock(@exchange).publish('test msg', { routing_key: 'downloads' })
+        @publisher.publish('test msg', to_queue: 'downloads')
+      end
+
+      it 'is replaced if Bunny does not recover it' do
+        stub(@lost).automatically_recover? { false }
+        mock(@publisher).connect!
+        mock(@exchange).publish('test msg', { routing_key: 'downloads' })
+        @publisher.publish('test msg', to_queue: 'downloads')
+      end
+    end
+
+    it 'should connect again after a connection that failed to start' do
+      Sneakers.configure(log: Logger.new('/dev/null'))
+      failed = Object.new
+      mock(failed).start { raise Bunny::TCPConnectionFailedForAllHosts }
+      mock(Bunny).new.with_any_args { failed }
+
+      p = Sneakers::Publisher.new
+      _ { p.publish('test msg', to_queue: 'downloads') }.must_raise Bunny::TCPConnectionFailedForAllHosts
+      _(p.instance_variable_get(:@bunny)).must_be_nil
+    end
+
     describe 'externally instantiated bunny session' do
       let(:my_vars) { pub_vars.merge(to_queue: 'downloads') }
       before do

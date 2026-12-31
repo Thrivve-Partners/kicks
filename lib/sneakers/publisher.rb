@@ -20,7 +20,7 @@ module Sneakers
 
     def ensure_connection!
       @mutex.synchronize do
-        connect! unless connected?
+        connect! unless connected? || recovering?
       end
     end
 
@@ -32,8 +32,9 @@ module Sneakers
       if connection.respond_to?(:call)
         @bunny = connection.call
       else
-        @bunny = connection || create_bunny_connection
-        @bunny.start
+        bunny = connection || create_bunny_connection
+        bunny.start
+        @bunny = bunny
       end
       @channel = @bunny.create_channel
       @exchange = @channel.exchange(@opts[:exchange], **@opts[:exchange_options])
@@ -41,6 +42,12 @@ module Sneakers
 
     def connected?
       @bunny && @bunny.connected? && channel
+    end
+
+    # Bunny reopens a lost connection unless it was closed. A second connection
+    # opened in the meantime would stay open next to the recovered one.
+    def recovering?
+      !@opts[:connection] && @bunny && @bunny.automatically_recover? && !@bunny.closed?
     end
 
     def create_bunny_connection
