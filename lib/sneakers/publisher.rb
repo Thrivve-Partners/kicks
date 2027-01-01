@@ -32,7 +32,7 @@ module Sneakers
       if connection.respond_to?(:call)
         @bunny = connection.call
       else
-        @bunny = connection || create_bunny_connection
+        @bunny = connection || close_when_replaced(create_bunny_connection)
         @bunny.start
       end
       @channel = @bunny.create_channel
@@ -48,6 +48,12 @@ module Sneakers
                               :heartbeat => @opts[:heartbeat],
                               :properties => @opts.fetch(:properties, {}),
                               :logger => Sneakers::logger)
+    end
+
+    # Bunny reconnects the old connection too. Close it so we don't keep two open.
+    def close_when_replaced(bunny)
+      bunny.after_recovery_completed { bunny.close unless bunny == @bunny }
+      bunny
     end
   end
 end
