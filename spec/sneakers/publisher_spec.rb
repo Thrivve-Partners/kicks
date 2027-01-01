@@ -88,12 +88,39 @@ describe Sneakers::Publisher do
       bunny = Object.new
       mock(bunny).start
       mock(bunny).create_channel { channel }
+      stub(bunny).after_recovery_completed
 
       mock(Bunny).new('amqp://someuser:somepassword@somehost:5672', heartbeat: 1, vhost: '/', logger: logger, properties: { key: "value" }) { bunny }
 
       p = Sneakers::Publisher.new
 
       p.publish('test msg', to_queue: 'downloads')
+    end
+
+    describe 'a connection recovered by Bunny' do
+      before do
+        Sneakers.configure(log: Logger.new('/dev/null'))
+        @recovered = Object.new
+        stub(@recovered).after_recovery_completed { |&block| @recovery_completed = block }
+        @publisher = Sneakers::Publisher.new
+        @returned = @publisher.send(:close_when_replaced, @recovered)
+      end
+
+      it 'is closed if the publisher has replaced it' do
+        @publisher.instance_variable_set(:@bunny, Object.new)
+        mock(@recovered).close
+        @recovery_completed.call
+      end
+
+      it 'is kept if the publisher still uses it' do
+        @publisher.instance_variable_set(:@bunny, @recovered)
+        mock(@recovered).close.times(0)
+        @recovery_completed.call
+      end
+
+      it 'is returned' do
+        _(@returned).must_be_same_as @recovered
+      end
     end
 
     describe 'externally instantiated bunny session' do
